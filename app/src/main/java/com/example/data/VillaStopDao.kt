@@ -27,7 +27,7 @@ interface VillaStopDao {
 
     @Query(
         "SELECT * FROM villa_stops " +
-            "WHERE roomNumber = :roomNumber AND completedAtMillis IS NULL " +
+            "WHERE LOWER(roomNumber) = LOWER(:roomNumber) AND completedAtMillis IS NULL " +
             "LIMIT 1"
     )
     suspend fun findActiveByRoom(roomNumber: String): VillaStop?

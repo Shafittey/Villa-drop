@@ -57,8 +57,8 @@ fun VillaCheckBox(
     val containerColor by animateColorAsState(
         targetValue = when {
             checked -> extraColors.confirmGreen
-            onHeroSurface -> extraColors.onHeroCard.copy(alpha = 0.14f)
-            else -> MaterialTheme.colorScheme.surface
+            onHeroSurface -> extraColors.onHeroCard.copy(alpha = 0.18f)
+            else -> if (extraColors.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.62f)
         },
         label = "checkbox_bg",
     )
@@ -66,8 +66,8 @@ fun VillaCheckBox(
     val borderColor by animateColorAsState(
         targetValue = when {
             checked -> extraColors.confirmGreen
-            onHeroSurface -> extraColors.onHeroCard.copy(alpha = 0.85f)
-            else -> MaterialTheme.colorScheme.primary
+            onHeroSurface -> extraColors.onHeroCard.copy(alpha = 0.90f)
+            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
         },
         label = "checkbox_border",
     )
@@ -75,8 +75,8 @@ fun VillaCheckBox(
     val iconTint by animateColorAsState(
         targetValue = when {
             checked -> Color.White
-            onHeroSurface -> extraColors.onHeroCard.copy(alpha = 0.45f)
-            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            onHeroSurface -> extraColors.onHeroCard.copy(alpha = 0.50f)
+            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
         },
         label = "checkbox_icon_tint",
     )

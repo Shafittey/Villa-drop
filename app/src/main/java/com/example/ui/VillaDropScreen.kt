@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,8 +39,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.BrightnessLow
 import androidx.compose.material.icons.rounded.BrightnessHigh
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.History
@@ -47,24 +50,29 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -79,9 +87,13 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.VillaStop
 import com.example.ui.components.HistorySheet
+import com.example.ui.components.LiquidGlassBackdrop
+import com.example.ui.components.LiquidGlassIconButton
+import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.NextStopHeroCard
 import com.example.ui.components.QuickEntryBar
 import com.example.ui.components.UpcomingStopRow
+import com.example.ui.theme.VillaDropThemeTokens
 import kotlinx.coroutines.flow.SharedFlow
 
 @Composable
@@ -89,6 +101,8 @@ fun VillaDropScreen(
     uiState: VillaDropUiState,
     events: SharedFlow<VillaUiEvent>,
     onInputChanged: (String) -> Unit,
+    onToggleKeyboardMode: () -> Unit,
+    onSelectSortOption: (SortOption) -> Unit,
     onSubmitInput: () -> Unit,
     onCheckOffStop: (VillaStop) -> Unit,
     onUndoComplete: (Long) -> Unit,
@@ -106,6 +120,7 @@ fun VillaDropScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
+    val extraColors = VillaDropThemeTokens.extraColors
 
     LaunchedEffect(events) {
         events.collect { event ->
@@ -165,67 +180,73 @@ fun VillaDropScreen(
         onMoveToTop(stop)
     }
 
-    val openNumberKeyboard: () -> Unit = {
+    val openKeyboard: () -> Unit = {
         focusRequester.requestFocus()
         keyboardController?.show()
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
+    LiquidGlassBackdrop {
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .imePadding()
+                        .navigationBarsPadding()
+                        .padding(bottom = 88.dp),
+                )
+            },
+        ) { _ ->
+            Column(
                 modifier = Modifier
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .padding(bottom = 86.dp),
-            )
-        },
-    ) { _ ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-        ) {
-            VillaDropTopBar(
-                activeCount = uiState.activeStops.size,
-                completedCount = uiState.completedStops.size,
-                keepScreenAwake = uiState.keepScreenAwake,
-                onToggleKeepAwake = onToggleKeepAwake,
-                onOpenHistory = { onToggleHistorySheet(true) },
-                onRequestClear = { onToggleClearDialog(true) },
-            )
-
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .statusBarsPadding(),
             ) {
-                val isWideLayout = maxWidth >= 700.dp
+                VillaDropTopBar(
+                    activeCount = uiState.activeStops.size,
+                    completedCount = uiState.completedStops.size,
+                    keepScreenAwake = uiState.keepScreenAwake,
+                    onToggleKeepAwake = onToggleKeepAwake,
+                    onOpenHistory = { onToggleHistorySheet(true) },
+                    onRequestClear = { onToggleClearDialog(true) },
+                )
 
-                if (isWideLayout) {
-                    WideDriverLayout(
-                        uiState = uiState,
-                        focusRequester = focusRequester,
-                        onInputChanged = onInputChanged,
-                        onSubmitInput = handleSubmit,
-                        onCheckOffStop = handleCheckOff,
-                        onMoveToTop = handleMoveToTop,
-                        onAdjustGuestCount = onAdjustGuestCount,
-                        onRequestKeyboard = openNumberKeyboard,
-                    )
-                } else {
-                    CompactDriverLayout(
-                        uiState = uiState,
-                        focusRequester = focusRequester,
-                        onInputChanged = onInputChanged,
-                        onSubmitInput = handleSubmit,
-                        onCheckOffStop = handleCheckOff,
-                        onMoveToTop = handleMoveToTop,
-                        onAdjustGuestCount = onAdjustGuestCount,
-                        onRequestKeyboard = openNumberKeyboard,
-                    )
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    val isWideLayout = maxWidth >= 700.dp
+
+                    if (isWideLayout) {
+                        WideDriverLayout(
+                            uiState = uiState,
+                            focusRequester = focusRequester,
+                            onInputChanged = onInputChanged,
+                            onToggleKeyboardMode = onToggleKeyboardMode,
+                            onSelectSortOption = onSelectSortOption,
+                            onSubmitInput = handleSubmit,
+                            onCheckOffStop = handleCheckOff,
+                            onMoveToTop = handleMoveToTop,
+                            onAdjustGuestCount = onAdjustGuestCount,
+                            onRequestKeyboard = openKeyboard,
+                        )
+                    } else {
+                        CompactDriverLayout(
+                            uiState = uiState,
+                            focusRequester = focusRequester,
+                            onInputChanged = onInputChanged,
+                            onToggleKeyboardMode = onToggleKeyboardMode,
+                            onSelectSortOption = onSelectSortOption,
+                            onSubmitInput = handleSubmit,
+                            onCheckOffStop = handleCheckOff,
+                            onMoveToTop = handleMoveToTop,
+                            onAdjustGuestCount = onAdjustGuestCount,
+                            onRequestKeyboard = openKeyboard,
+                        )
+                    }
                 }
             }
         }
@@ -246,6 +267,8 @@ fun VillaDropScreen(
     if (uiState.isClearDialogOpen) {
         AlertDialog(
             onDismissRequest = { onToggleClearDialog(false) },
+            containerColor = extraColors.glassSheetBg,
+            shape = RoundedCornerShape(28.dp),
             title = {
                 Text(text = stringResource(R.string.clear_dialog_title))
             },
@@ -289,6 +312,8 @@ private fun VillaDropTopBar(
     onOpenHistory: () -> Unit,
     onRequestClear: () -> Unit,
 ) {
+    val extraColors = VillaDropThemeTokens.extraColors
+
     val subtitle = when (activeCount) {
         0 -> stringResource(R.string.subtitle_all_clear)
         1 -> stringResource(R.string.subtitle_one_stop)
@@ -299,46 +324,66 @@ private fun VillaDropTopBar(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 10.dp, top = 12.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
+        // Brand pill cluster
+        LiquidGlassSurface(
+            shape = RoundedCornerShape(24.dp),
+            shadowElevation = 6.dp,
+            borderWidth = 1.1.dp,
+            cornerRadiusForSheen = 24.dp,
+            modifier = Modifier.weight(1f),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.DirectionsBus,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                        .border(1.dp, extraColors.glassRimTop.copy(alpha = 0.7f), CircleShape),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DirectionsBus,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Column {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (activeCount > 0) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(8.dp))
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (activeCount > 0) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-            )
-        }
-
-        IconButton(
+        // Keep screen awake button
+        LiquidGlassIconButton(
             onClick = onToggleKeepAwake,
+            activeTint = keepScreenAwake,
             modifier = Modifier.testTag("keep_awake_toggle"),
         ) {
             Icon(
@@ -355,11 +400,12 @@ private fun VillaDropTopBar(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
 
-        IconButton(
+        // History button
+        LiquidGlassIconButton(
             onClick = onOpenHistory,
             modifier = Modifier.testTag("history_button"),
         ) {
@@ -378,7 +424,7 @@ private fun VillaDropTopBar(
                         imageVector = Icons.Rounded.History,
                         contentDescription = stringResource(R.string.history_button_desc),
                         tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(23.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             } else {
@@ -386,13 +432,13 @@ private fun VillaDropTopBar(
                     imageVector = Icons.Rounded.History,
                     contentDescription = stringResource(R.string.history_button_desc),
                     tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(23.dp),
+                    modifier = Modifier.size(21.dp),
                 )
             }
         }
 
         if (activeCount > 0) {
-            IconButton(
+            LiquidGlassIconButton(
                 onClick = onRequestClear,
                 modifier = Modifier.testTag("clear_queue_button"),
             ) {
@@ -400,10 +446,121 @@ private fun VillaDropTopBar(
                     imageVector = Icons.Rounded.DeleteSweep,
                     contentDescription = stringResource(R.string.clear_queue_desc),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(23.dp),
+                    modifier = Modifier.size(21.dp),
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SortDropdownMenu(
+    expanded: Boolean,
+    currentSort: SortOption,
+    onDismiss: () -> Unit,
+    onSelect: (SortOption) -> Unit,
+) {
+    val extraColors = VillaDropThemeTokens.extraColors
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(22.dp),
+        containerColor = extraColors.glassSheetBg,
+    ) {
+        val options = listOf(
+            SortOption.QUEUE to R.string.sort_queue,
+            SortOption.NUMBER_ASC to R.string.sort_low_high,
+            SortOption.NUMBER_DESC to R.string.sort_high_low,
+            SortOption.ALPHA to R.string.sort_alpha,
+        )
+        options.forEach { (option, labelRes) ->
+            val selected = option == currentSort
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                },
+                trailingIcon = if (selected) {
+                    {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                } else null,
+                onClick = { onSelect(option) },
+                modifier = Modifier.testTag("sort_option_${option.name.lowercase()}"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SortStatusPill(
+    sortOption: SortOption,
+    onSelectSortOption: (SortOption) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val badgeLabel = stringResource(
+        when (sortOption) {
+            SortOption.QUEUE -> R.string.sort_badge_queue
+            SortOption.NUMBER_ASC -> R.string.sort_badge_asc
+            SortOption.NUMBER_DESC -> R.string.sort_badge_desc
+            SortOption.ALPHA -> R.string.sort_badge_alpha
+        }
+    )
+
+    Box(modifier = modifier) {
+        LiquidGlassSurface(
+            shape = RoundedCornerShape(50),
+            shadowElevation = 4.dp,
+            borderWidth = 1.dp,
+            cornerRadiusForSheen = 50.dp,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .clickable { expanded = true }
+                .testTag("sort_status_pill"),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Sort,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = badgeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+
+        SortDropdownMenu(
+            expanded = expanded,
+            currentSort = sortOption,
+            onDismiss = { expanded = false },
+            onSelect = { option ->
+                onSelectSortOption(option)
+                expanded = false
+            },
+        )
     }
 }
 
@@ -412,6 +569,8 @@ private fun CompactDriverLayout(
     uiState: VillaDropUiState,
     focusRequester: FocusRequester,
     onInputChanged: (String) -> Unit,
+    onToggleKeyboardMode: () -> Unit,
+    onSelectSortOption: (SortOption) -> Unit,
     onSubmitInput: () -> Unit,
     onCheckOffStop: (VillaStop) -> Unit,
     onMoveToTop: (VillaStop) -> Unit,
@@ -443,6 +602,8 @@ private fun CompactDriverLayout(
                     nextStop = uiState.nextStop,
                     upcomingStops = uiState.upcomingStops,
                     checkingOffIds = uiState.checkingOffIds,
+                    sortOption = uiState.sortOption,
+                    onSelectSortOption = onSelectSortOption,
                     onCheckOffStop = onCheckOffStop,
                     onMoveToTop = onMoveToTop,
                     onAdjustGuestCount = onAdjustGuestCount,
@@ -456,11 +617,13 @@ private fun CompactDriverLayout(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 600.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             QuickEntryBar(
                 value = uiState.inputText,
+                isTextKeyboard = uiState.isTextKeyboard,
                 onValueChange = onInputChanged,
+                onToggleKeyboardMode = onToggleKeyboardMode,
                 onSubmit = onSubmitInput,
                 focusRequester = focusRequester,
             )
@@ -473,6 +636,8 @@ private fun WideDriverLayout(
     uiState: VillaDropUiState,
     focusRequester: FocusRequester,
     onInputChanged: (String) -> Unit,
+    onToggleKeyboardMode: () -> Unit,
+    onSelectSortOption: (SortOption) -> Unit,
     onSubmitInput: () -> Unit,
     onCheckOffStop: (VillaStop) -> Unit,
     onMoveToTop: (VillaStop) -> Unit,
@@ -487,7 +652,6 @@ private fun WideDriverLayout(
             .navigationBarsPadding()
             .padding(horizontal = 24.dp, vertical = 12.dp),
     ) {
-        // Left pane: NEXT STOP hero card + quick numeric entry
         Column(
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
@@ -518,14 +682,15 @@ private fun WideDriverLayout(
 
             QuickEntryBar(
                 value = uiState.inputText,
+                isTextKeyboard = uiState.isTextKeyboard,
                 onValueChange = onInputChanged,
+                onToggleKeyboardMode = onToggleKeyboardMode,
                 onSubmit = onSubmitInput,
                 focusRequester = focusRequester,
                 modifier = Modifier.padding(top = 12.dp),
             )
         }
 
-        // Right pane: Upcoming queue
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -536,6 +701,8 @@ private fun WideDriverLayout(
                     nextStop = null,
                     upcomingStops = uiState.upcomingStops,
                     checkingOffIds = uiState.checkingOffIds,
+                    sortOption = uiState.sortOption,
+                    onSelectSortOption = onSelectSortOption,
                     onCheckOffStop = onCheckOffStop,
                     onMoveToTop = onMoveToTop,
                     onAdjustGuestCount = onAdjustGuestCount,
@@ -547,9 +714,10 @@ private fun WideDriverLayout(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(20.dp),
+                    LiquidGlassSurface(
+                        shape = RoundedCornerShape(22.dp),
+                        shadowElevation = 4.dp,
+                        cornerRadiusForSheen = 22.dp,
                     ) {
                         Text(
                             text = stringResource(R.string.coming_up_label, 0),
@@ -569,6 +737,8 @@ private fun ActiveQueueList(
     nextStop: VillaStop?,
     upcomingStops: List<VillaStop>,
     checkingOffIds: Set<Long>,
+    sortOption: SortOption,
+    onSelectSortOption: (SortOption) -> Unit,
     onCheckOffStop: (VillaStop) -> Unit,
     onMoveToTop: (VillaStop) -> Unit,
     onAdjustGuestCount: (VillaStop, Int) -> Unit,
@@ -587,19 +757,30 @@ private fun ActiveQueueList(
                     isCheckingOff = nextStop.id in checkingOffIds,
                     onCheckOff = { onCheckOffStop(nextStop) },
                     onAdjustGuestCount = { delta -> onAdjustGuestCount(nextStop, delta) },
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
         }
 
         if (upcomingStops.isNotEmpty()) {
             item(key = "upcoming_header") {
-                Text(
-                    text = stringResource(R.string.coming_up_label, upcomingStops.size),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 2.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 6.dp, end = 2.dp, top = 2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.coming_up_label, upcomingStops.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SortStatusPill(
+                        sortOption = sortOption,
+                        onSelectSortOption = onSelectSortOption,
+                    )
+                }
             }
 
             itemsIndexed(
@@ -677,22 +858,26 @@ private fun EmptyRouteState(
             .padding(vertical = 12.dp)
             .testTag("empty_state_container"),
     ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 1.dp,
-            color = MaterialTheme.colorScheme.surface,
+        LiquidGlassSurface(
+            shape = RoundedCornerShape(30.dp),
+            shadowElevation = 12.dp,
+            borderWidth = 1.4.dp,
+            cornerRadiusForSheen = 30.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 320.dp),
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_island_empty_1798000554229),
-                contentDescription = stringResource(R.string.empty_illustration_desc),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp),
-            )
+            Box(modifier = Modifier.padding(8.dp)) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_island_empty_1798000554229),
+                    contentDescription = stringResource(R.string.empty_illustration_desc),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(204.dp)
+                        .clip(RoundedCornerShape(23.dp)),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(22.dp))
@@ -712,15 +897,6 @@ private fun EmptyRouteState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 320.dp),
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Box(
-            modifier = Modifier
-                .size(width = 40.dp, height = 4.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
         )
     }
 }

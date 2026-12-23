@@ -13,12 +13,12 @@ class VillaStopRepository(private val dao: VillaStopDao) {
     val completedStops: Flow<List<VillaStop>> = dao.observeCompletedStops()
 
     suspend fun addOrIncrementVilla(rawInput: String): AddVillaResult? {
-        val normalized = normalizeRoomNumber(rawInput) ?: return null
+        val normalized = normalizeEntry(rawInput) ?: return null
         val existing = dao.findActiveByRoom(normalized)
         return if (existing != null) {
             val newCount = (existing.guestCount + 1).coerceAtMost(99)
             dao.updateGuestCount(existing.id, newCount)
-            AddVillaResult.IncrementedExisting(normalized, newCount)
+            AddVillaResult.IncrementedExisting(existing.roomNumber, newCount)
         } else {
             val nextOrder = (dao.getMaxSortOrder() ?: 0L) + 1L
             dao.insert(
@@ -62,9 +62,17 @@ class VillaStopRepository(private val dao: VillaStopDao) {
     }
 
     companion object {
-        fun normalizeRoomNumber(raw: String): String? {
-            val digits = raw.filter { it.isDigit() }.trimStart('0')
-            return if (digits.isEmpty()) null else digits.take(5)
+        const val MAX_ENTRY_LENGTH = 20
+
+        fun normalizeEntry(raw: String): String? {
+            val cleaned = raw.trim().replace(Regex("\\s+"), " ").take(MAX_ENTRY_LENGTH)
+            if (cleaned.isEmpty()) return null
+            // Strip leading zeros on pure numeric room numbers (e.g., "004" -> "4")
+            return if (cleaned.all { it.isDigit() }) {
+                cleaned.trimStart('0').ifEmpty { null }
+            } else {
+                cleaned
+            }
         }
     }
 }

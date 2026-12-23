@@ -3,8 +3,8 @@ package com.example.ui.components
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -57,13 +57,30 @@ fun NextStopHeroCard(
     modifier: Modifier = Modifier,
 ) {
     val extraColors = VillaDropThemeTokens.extraColors
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(30.dp)
+    val heroFill = Brush.linearGradient(
+        colors = listOf(
+            extraColors.heroGlassStart,
+            extraColors.heroGlassMid,
+            extraColors.heroGlassEnd,
+        ),
+        start = Offset(0f, 0f),
+        end = Offset(950f, 700f),
+    )
 
-    Surface(
+    val displayFontSize = when {
+        stop.roomNumber.length <= 3 -> 60.sp
+        stop.roomNumber.length <= 6 -> 46.sp
+        stop.roomNumber.length <= 10 -> 34.sp
+        else -> 28.sp
+    }
+
+    LiquidGlassSurface(
         shape = shape,
-        shadowElevation = 6.dp,
-        tonalElevation = 4.dp,
-        color = Color.Transparent,
+        shadowElevation = 14.dp,
+        borderWidth = 1.4.dp,
+        cornerRadiusForSheen = 30.dp,
+        customFillBrush = heroFill,
         modifier = modifier
             .fillMaxWidth()
             .testTag("next_stop_card")
@@ -73,27 +90,20 @@ fun NextStopHeroCard(
     ) {
         Box(
             modifier = Modifier
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(extraColors.heroCardStart, extraColors.heroCardEnd),
-                        start = Offset(0f, 0f),
-                        end = Offset(900f, 700f),
-                    )
-                )
+                .fillMaxWidth()
                 .drawBehind {
-                    // Subtle island contour arcs for visual depth
-                    val arcColor = Color.White.copy(alpha = 0.06f)
+                    val arcColor = Color.White.copy(alpha = 0.09f)
                     drawCircle(
                         color = arcColor,
-                        radius = size.minDimension * 0.85f,
-                        center = Offset(size.width * 0.92f, size.height * 0.12f),
-                        style = Stroke(width = 3.dp.toPx()),
+                        radius = size.minDimension * 0.90f,
+                        center = Offset(size.width * 0.94f, size.height * 0.08f),
+                        style = Stroke(width = 2.5.dp.toPx()),
                     )
                     drawCircle(
                         color = arcColor,
-                        radius = size.minDimension * 0.56f,
-                        center = Offset(size.width * 0.92f, size.height * 0.12f),
-                        style = Stroke(width = 2.dp.toPx()),
+                        radius = size.minDimension * 0.58f,
+                        center = Offset(size.width * 0.94f, size.height * 0.08f),
+                        style = Stroke(width = 1.5.dp.toPx()),
                     )
                 }
                 .padding(horizontal = 22.dp, vertical = 20.dp),
@@ -104,15 +114,18 @@ fun NextStopHeroCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    // High-contrast Coral NEXT STOP badge
-                    Surface(
-                        color = extraColors.nextStopBadgeBg,
-                        shape = RoundedCornerShape(50),
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(extraColors.nextStopBadgeBg.copy(alpha = 0.94f))
+                            .border(
+                                width = 1.dp,
+                                color = Color.White.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(50),
+                            )
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Rounded.DirectionsBus,
                                 contentDescription = null,
@@ -128,16 +141,19 @@ fun NextStopHeroCard(
                         }
                     }
 
-                    // Guest counter chip if > 1 or quick adjust
                     if (stop.guestCount > 1) {
-                        Surface(
-                            color = extraColors.onHeroCard.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(50),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(extraColors.onHeroCard.copy(alpha = 0.18f))
+                                .border(
+                                    width = 1.dp,
+                                    color = Color.White.copy(alpha = 0.30f),
+                                    shape = RoundedCornerShape(50),
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Rounded.People,
                                     contentDescription = null,
@@ -165,15 +181,15 @@ fun NextStopHeroCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.villa_label),
+                            text = stringResource(R.string.rm_label),
                             style = MaterialTheme.typography.labelMedium,
                             color = extraColors.onHeroCardMuted,
                         )
                         Text(
                             text = stop.roomNumber,
                             style = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = if (stop.roomNumber.length >= 4) 48.sp else 62.sp,
-                                lineHeight = 64.sp,
+                                fontSize = displayFontSize,
+                                lineHeight = (displayFontSize.value + 4f).sp,
                                 textDecoration = if (isCheckingOff) {
                                     TextDecoration.LineThrough
                                 } else {
@@ -185,7 +201,8 @@ fun NextStopHeroCard(
                             } else {
                                 extraColors.onHeroCard
                             },
-                            maxLines = 1,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
 
@@ -196,7 +213,7 @@ fun NextStopHeroCard(
                         onCheckedChange = onCheckOff,
                         contentDescription = stringResource(R.string.checkbox_desc, stop.roomNumber),
                         boxSize = 62.dp,
-                        cornerRadius = 18.dp,
+                        cornerRadius = 20.dp,
                         onHeroSurface = true,
                         modifier = Modifier
                             .size(72.dp)
@@ -205,16 +222,17 @@ fun NextStopHeroCard(
                 }
 
                 if (stop.guestCount > 1) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         IconButton(
                             onClick = { onAdjustGuestCount(-1) },
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(extraColors.onHeroCard.copy(alpha = 0.12f)),
+                                .background(extraColors.onHeroCard.copy(alpha = 0.14f))
+                                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Remove,
@@ -230,7 +248,8 @@ fun NextStopHeroCard(
                             onClick = { onAdjustGuestCount(1) },
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(extraColors.onHeroCard.copy(alpha = 0.12f)),
+                                .background(extraColors.onHeroCard.copy(alpha = 0.14f))
+                                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
@@ -258,14 +277,14 @@ fun UpcomingStopRow(
     onMoveToTop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(22.dp)
+    val extraColors = VillaDropThemeTokens.extraColors
 
-    Surface(
+    LiquidGlassSurface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 6.dp,
+        borderWidth = 1.15.dp,
+        cornerRadiusForSheen = 22.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("queue_item_${stop.roomNumber}"),
@@ -277,18 +296,28 @@ fun UpcomingStopRow(
                 .clickable(onClick = onCheckOff)
                 .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         ) {
-            // Queue position pill
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(
+                        if (extraColors.isDark) {
+                            Color.White.copy(alpha = 0.14f)
+                        } else {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)
+                        }
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = extraColors.glassRimTop.copy(alpha = 0.55f),
+                        shape = CircleShape,
+                    ),
             ) {
                 Text(
                     text = positionNumber.toString(),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
 
@@ -296,8 +325,9 @@ fun UpcomingStopRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.villa_number_display, stop.roomNumber),
+                    text = stringResource(R.string.rm_number_display, stop.roomNumber),
                     style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = if (stop.roomNumber.length > 8) 18.sp else 22.sp,
                         textDecoration = if (isCheckingOff) {
                             TextDecoration.LineThrough
                         } else {
@@ -310,6 +340,7 @@ fun UpcomingStopRow(
                         MaterialTheme.colorScheme.onSurface
                     },
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (stop.guestCount > 1) {
                     Text(
@@ -320,7 +351,6 @@ fun UpcomingStopRow(
                 }
             }
 
-            // Bump to top action (48dp touch target)
             IconButton(
                 onClick = onMoveToTop,
                 modifier = Modifier.testTag("move_to_top_${stop.roomNumber}"),
@@ -333,13 +363,12 @@ fun UpcomingStopRow(
                 )
             }
 
-            // Big check-off checkbox (48dp+ touch target)
             VillaCheckBox(
                 checked = isCheckingOff,
                 onCheckedChange = onCheckOff,
                 contentDescription = stringResource(R.string.checkbox_desc, stop.roomNumber),
                 boxSize = 36.dp,
-                cornerRadius = 11.dp,
+                cornerRadius = 12.dp,
                 onHeroSurface = false,
                 modifier = Modifier
                     .size(50.dp)

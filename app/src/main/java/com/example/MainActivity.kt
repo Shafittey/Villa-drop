@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
                     uiState = uiState,
                     events = viewModel.events,
                     onInputChanged = viewModel::onInputChanged,
+                    onToggleKeyboardMode = viewModel::toggleKeyboardMode,
+                    onSelectSortOption = viewModel::setSortOption,
                     onSubmitInput = viewModel::submitInput,
                     onCheckOffStop = viewModel::checkOffStop,
                     onUndoComplete = viewModel::undoComplete,

@@ -18,6 +18,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class SortOption {
+    QUEUE,
+    NUMBER_ASC,
+    NUMBER_DESC,
+    ALPHA,
+}
+
 sealed interface VillaUiEvent {
     data class StopCompleted(val stopId: Long, val roomNumber: String) : VillaUiEvent
     data class GuestIncremented(val roomNumber: String, val guestCount: Int) : VillaUiEvent
@@ -30,6 +37,8 @@ data class VillaDropUiState(
     val completedStops: List<VillaStop> = emptyList(),
     val checkingOffIds: Set<Long> = emptySet(),
     val inputText: String = "",
+    val isTextKeyboard: Boolean = false,
+    val sortOption: SortOption = SortOption.QUEUE,
     val isHistorySheetOpen: Boolean = false,
     val isClearDialogOpen: Boolean = false,
     val keepScreenAwake: Boolean = true,
@@ -41,6 +50,8 @@ data class VillaDropUiState(
 
 private data class LocalControlsState(
     val inputText: String = "",
+    val isTextKeyboard: Boolean = false,
+    val sortOption: SortOption = SortOption.QUEUE,
     val checkingOffIds: Set<Long> = emptySet(),
     val isHistorySheetOpen: Boolean = false,
     val isClearDialogOpen: Boolean = false,
@@ -60,11 +71,14 @@ class VillaDropViewModel(
         repository.completedStops,
         localControls,
     ) { active, completed, controls ->
+        val sortedActive = sortStops(active, controls.sortOption)
         VillaDropUiState(
-            activeStops = active,
+            activeStops = sortedActive,
             completedStops = completed,
             checkingOffIds = controls.checkingOffIds,
             inputText = controls.inputText,
+            isTextKeyboard = controls.isTextKeyboard,
+            sortOption = controls.sortOption,
             isHistorySheetOpen = controls.isHistorySheetOpen,
             isClearDialogOpen = controls.isClearDialogOpen,
             keepScreenAwake = controls.keepScreenAwake,
@@ -76,13 +90,33 @@ class VillaDropViewModel(
     )
 
     fun onInputChanged(value: String) {
-        val digitsOnly = value.filter { it.isDigit() }.take(5)
-        localControls.update { it.copy(inputText = digitsOnly) }
+        val isText = localControls.value.isTextKeyboard
+        val filtered = if (isText) {
+            value.replace('\n', ' ').take(VillaStopRepository.MAX_ENTRY_LENGTH)
+        } else {
+            // Allow already-typed text to stay if user backspaces after switching modes,
+            // while filtering new characters to digits when on the number keypad.
+            val current = localControls.value.inputText
+            if (value.length < current.length) {
+                value.take(VillaStopRepository.MAX_ENTRY_LENGTH)
+            } else {
+                value.filter { it.isDigit() }.take(VillaStopRepository.MAX_ENTRY_LENGTH)
+            }
+        }
+        localControls.update { it.copy(inputText = filtered) }
+    }
+
+    fun toggleKeyboardMode() {
+        localControls.update { it.copy(isTextKeyboard = !it.isTextKeyboard) }
+    }
+
+    fun setSortOption(option: SortOption) {
+        localControls.update { it.copy(sortOption = option) }
     }
 
     fun submitInput() {
         val current = localControls.value.inputText
-        if (current.isBlank() || current.all { it == '0' }) {
+        if (VillaStopRepository.normalizeEntry(current) == null) {
             _events.tryEmit(VillaUiEvent.EmptyInputAttempt)
             return
         }
@@ -122,12 +156,15 @@ class VillaDropViewModel(
     fun undoComplete(stopId: Long) {
         viewModelScope.launch {
             repository.restoreStopToTop(stopId)
+            localControls.update { it.copy(sortOption = SortOption.QUEUE) }
         }
     }
 
     fun moveToTop(stop: VillaStop) {
         viewModelScope.launch {
             repository.moveToTop(stop.id)
+            // Switch to manual queue order so the promoted stop visibly jumps to the top
+            localControls.update { it.copy(sortOption = SortOption.QUEUE) }
             _events.emit(VillaUiEvent.MovedToTop(stop.roomNumber))
         }
     }
@@ -194,5 +231,32 @@ class VillaDropViewModel(
 
     companion object {
         private const val CHECK_OFF_ANIMATION_DELAY_MS = 260L
+        private val LEADING_NUMBER_REGEX = Regex("^(\\d+)")
+
+        private fun extractLeadingNumber(value: String): Long? {
+            return LEADING_NUMBER_REGEX.find(value.trim())?.groupValues?.getOrNull(1)?.toLongOrNull()
+        }
+
+        fun sortStops(stops: List<VillaStop>, option: SortOption): List<VillaStop> {
+            return when (option) {
+                SortOption.QUEUE -> stops
+                SortOption.NUMBER_ASC -> stops.sortedWith(
+                    compareBy<VillaStop> { extractLeadingNumber(it.roomNumber) == null }
+                        .thenBy { extractLeadingNumber(it.roomNumber) ?: Long.MAX_VALUE }
+                        .thenBy { it.roomNumber.lowercase() }
+                )
+
+                SortOption.NUMBER_DESC -> stops.sortedWith(
+                    compareBy<VillaStop> { extractLeadingNumber(it.roomNumber) == null }
+                        .thenByDescending { extractLeadingNumber(it.roomNumber) ?: Long.MIN_VALUE }
+                        .thenBy { it.roomNumber.lowercase() }
+                )
+
+                SortOption.ALPHA -> stops.sortedWith(
+                    compareBy<VillaStop> { it.roomNumber.lowercase() }
+                        .thenBy { it.sortOrder }
+                )
+            }
+        }
     }
 }
