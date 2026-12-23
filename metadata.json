@@ -1,0 +1,6 @@
+{
+  "name": "Villa Drop",
+  "description": "Fast villa drop-off queue for island resort shuttle drivers with numeric entry and one-tap check-off.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
