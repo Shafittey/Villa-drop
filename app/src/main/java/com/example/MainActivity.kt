@@ -9,8 +9,6 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.AppDatabase
-import com.example.data.VillaStopRepository
 import com.example.ui.VillaDropScreen
 import com.example.ui.VillaDropViewModel
 import com.example.ui.theme.VillaDropTheme
@@ -18,9 +16,8 @@ import com.example.ui.theme.VillaDropTheme
 class MainActivity : ComponentActivity() {
 
     private val viewModel: VillaDropViewModel by viewModels {
-        val db = AppDatabase.getInstance(applicationContext)
-        val repository = VillaStopRepository(db.villaStopDao())
-        VillaDropViewModel.Factory(repository)
+        val app = application as VillaDropApplication
+        VillaDropViewModel.Factory(app.repository)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
